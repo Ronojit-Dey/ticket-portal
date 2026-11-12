@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ticket Command</title>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="brand"><div class="logo">TC</div><div><h1>Ticket Command</h1><div class="mono">Daily executive report</div></div></div>
+  <div class="ctl">
+    <span class="pill" id="meta"></span>
+    <div class="seg" id="range"></div>
+    <label class="btn">Upload new report<input id="file" type="file" accept=".xlsx,.xls,.csv" hidden></label>
+    <button class="btn g" id="reset">Reset</button>
+  </div>
+</header>
+<div class="grid kpis" id="kpis"></div>
+<div class="grid mid">
+  <section class="card"><h2>Status mix</h2><div class="mono">Open · Closed · Stale</div><div id="donut"></div></section>
+  <section class="card"><h2>Assignee workload</h2><div class="mono">Tickets per owner · open vs closed</div><div id="bars"></div>
+    <div class="leg"><span><i style="background:var(--ok)"></i>Open</span><span><i style="background:var(--slate)"></i>Closed</span></div></section>
+  <section class="card"><div style="display:flex;justify-content:space-between;align-items:center"><h2>Stale ticket alerts</h2><span class="badge r" id="sc"></span></div>
+    <div class="mono" style="margin:8px 0">Stale threshold · <span id="thv"></span> days</div>
+    <input type="range" id="th" min="1" max="30"><div id="stale"></div></section>
+</div>
+<div class="grid low">
+  <section class="card"><h2>Ticket ledger</h2><div class="mono" id="lc"></div>
+    <div class="tools"><input id="q" placeholder="Search ticket, description, owner..."><select id="fs"></select><select id="fa"></select><select id="so"><option value="recent">Most recent</option><option value="oldest">Oldest first</option></select></div>
+    <div class="tw"><table><thead><tr class="mono"><th>Ticket</th><th>Description</th><th>Today</th><th>Last updated</th><th>Owner</th></tr></thead><tbody id="rows"></tbody></table></div></section>
+  <section class="card"><div style="display:flex;justify-content:space-between;align-items:center"><h2>Today’s pulse</h2><span class="badge" id="pc"></span></div><div class="mono">Latest forward motion</div><div id="pulse"></div></section>
+</div>
+</div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
