@@ -1,5 +1,6 @@
 import * as XLSX from 'xlsx';
 import './style.css';
+import { initSave } from './save.js';
 
 /* ---------- 1. CONFIG: change behaviour here, not in the renderers ---------- */
 const CONFIG={staleDays:3,range:'ALL',ranges:{TODAY:1,'3D':3,'7D':7,ALL:Infinity},
@@ -27,7 +28,7 @@ const DataSource={
   async fromFile(f){
     const wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:true});
     const raw=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''});
-    return{rows:raw.map(normalize),name:f.name};
+    return{rows:raw.map(normalize),name:f.name,fromFile:true};
   }
 };
 function normalize(r){
@@ -104,4 +105,5 @@ $('th').oninput=e=>{CONFIG.staleDays=+e.target.value;render()};
 ['q','fs','fa','so'].forEach(id=>$(id).addEventListener('input',()=>renderLedger(SRC.rows.filter(inRange))));
 $('reset').onclick=boot;
 $('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{SRC=await DataSource.fromFile(f);fillFilters();render()}catch(err){alert('Could not read this file.')}e.target.value=''};
-boot();
+boot()
+initSave(() => SRC);
