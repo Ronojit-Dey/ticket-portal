@@ -1,8 +1,8 @@
 const p = (n) => String(n).padStart(2, '0');
 
 function dateFrom(v) {
-  if (v instanceof Date && !isNaN(v)) {
-    const d = new Date(Math.round(v.getTime() / 60000) * 60000); // absorbs Excel's small time offsets
+     if (v instanceof Date && !isNaN(v)) {
+    const d = new Date(v.getTime() + 12 * 3600e3); // lands mid-day, so a slight shift can't change the date
     return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
   }
   const s = String(v || '').trim();

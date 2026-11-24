@@ -1,6 +1,7 @@
 import * as XLSX from 'xlsx';
 import './style.css';
 import { initSave } from './save.js';
+import { initHistory } from './history.js';
 
 /* ---------- 1. CONFIG: change behaviour here, not in the renderers ---------- */
 const CONFIG={staleDays:3,range:'ALL',ranges:{TODAY:1,'3D':3,'7D':7,ALL:Infinity},
@@ -9,22 +10,10 @@ const CONFIG={staleDays:3,range:'ALL',ranges:{TODAY:1,'3D':3,'7D':7,ALL:Infinity
   lastUpdated:['last updated'],assignee:['last assigned','assignee'],progress:['progress'],status:['ticket status','status']}};
 
 /* ---------- 2. DATA LAYER: swap the source (Excel -> Supabase) without touching the UI ---------- */
-const H=36e5,ago=h=>new Date(Date.now()-h*H).toISOString();
-const DUMMY=[
-[7332,'Update Card Email-Trans HTML','New Update',.5,'Ratan Jaiswal','Help Center link updation on going. Following the mobile alignment fixes.','Open'],
-[7345,'Youtube Latest cards section','New Update',17,'Ranajit Dey','Production rollout complete. Swapan Paul has updated and executed the script.','Open'],
-[7347,'Mobile UI & Ad Optimization','New Update',19,'Ranajit Dey','Homepage sections reordered. The Latest addition cards block has been moved.','Closed'],
-[6183,'Category Redirection','New Update',19,'Ranajit Dey','Eid-ul-Fitr sub-categories synchronized. Swapan Paul has executed the cron job.','Closed'],
-[7346,'Navigation UI Update Homepage calendar icon','New Update',19,'Ranajit Dey','Production rollout complete. Partha Sarkar and Swapan Paul replaced the icon.','Closed'],
-[7315,'Google rich Desktop card pageSchema Fix','New Update',72,'Partha Sarkar','Live reflection in progress. The updated JSON-LD structure is reflecting.','Closed'],
-[7317,'Image optimization LCP, CLS Optimization & SEO Crawlability Update','No new Update',72,'Ratan Jaiswal','New SEO requirement added. The Lighthouse audit flagged uncrawlable links.','Open'],
-[7341,'UI Revamp and Modernization of info.123greetings.com','New Update',144,'Ranajit Dey','Dev Server Setup Initiated. Following the delivery of the React/Tailwind front-end.','Open'],
-[7338,'Front-End Development & UI Revamp of Connect System','No new Update',480,'Ratan Jaiswal','Initiated the migration of the legacy Connect system to a modernized HTML5 stack.','Open'],
-[7295,'Ad unit replacement','No new Update',648,'Sajal Basu','Developers confirmed that active homepage templates are clean of old code.','Open']
-].map(r=>({date:ago(r[3]).slice(0,10),ticketNo:r[0],description:r[1],todayStatus:r[2],lastUpdated:ago(r[3]),assignee:r[4],progress:r[5],status:r[6]}));
+
 
 const DataSource={
-  async load(){return{rows:DUMMY,name:'dashboard_testing.xlsx'}}, // later: fetch from Supabase
+    async load(){return{rows:[],name:'No report loaded'}}, // later: fetch from Supabase
   async fromFile(f){
     const wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:true});
     const raw=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''});
@@ -40,7 +29,7 @@ function normalize(r){
 }
 
 /* ---------- 3. SELECTORS: pure functions over rows ---------- */
-const idle=r=>(Date.now()-new Date(r.lastUpdated))/864e5;
+let ASOF=null;const idle=r=>((ASOF??Date.now())-new Date(r.lastUpdated))/864e5;
 const isStale=r=>r.status!=='Closed'&&idle(r)>CONFIG.staleDays;
 const inRange=r=>idle(r)<=CONFIG.ranges[CONFIG.range];
 function stats(rows){
@@ -57,7 +46,7 @@ const $=id=>document.getElementById(id);
 let SRC={rows:[],name:''};
 function render(){
   const rows=SRC.rows.filter(inRange),s=stats(rows);
-  $('meta').textContent=new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})+' · '+SRC.name;
+  $('meta').textContent=(ASOF?new Date(ASOF):new Date()).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})+' · '+SRC.name;
   $('kpis').innerHTML=[['Total tickets',s.total,'Across the report',''],['Open',s.open,(s.total?Math.round(s.open/s.total*100):0)+'% of pipeline',''],
    ['Closed',s.closed,'Close-rate '+s.rate+'%',''],['Updated today',s.today,'Active engagement',''],['Stale > '+CONFIG.staleDays+'d',s.stale,'Needs CEO attention','warn']]
    .map(k=>`<div class="card kpi ${k[3]}"><div class="mono">${k[0]}</div><div class="n">${k[1]}</div><div class="s">${k[2]}</div></div>`).join('');
@@ -99,11 +88,12 @@ function fillFilters(){
 function drawRange(){$('range').innerHTML=Object.keys(CONFIG.ranges).map(k=>`<button class="${k===CONFIG.range?'on':''}" data-k="${k}">${k}</button>`).join('')}
 
 /* ---------- 5. WIRING ---------- */
-async function boot(){SRC=await DataSource.load();$('th').value=CONFIG.staleDays;drawRange();fillFilters();render()}
+async function boot(){SRC=await DataSource.load();ASOF=null;$('th').value=CONFIG.staleDays;drawRange();fillFilters();render()}
 $('range').onclick=e=>{if(e.target.dataset.k){CONFIG.range=e.target.dataset.k;drawRange();render()}};
 $('th').oninput=e=>{CONFIG.staleDays=+e.target.value;render()};
 ['q','fs','fa','so'].forEach(id=>$(id).addEventListener('input',()=>renderLedger(SRC.rows.filter(inRange))));
 $('reset').onclick=boot;
-$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{SRC=await DataSource.fromFile(f);fillFilters();render()}catch(err){alert('Could not read this file.')}e.target.value=''};
+$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{SRC=await DataSource.fromFile(f);ASOF=null;fillFilters();render()}catch(err){alert('Could not read this file.')}e.target.value=''};
 boot()
 initSave(() => SRC);
+initHistory((rows, name, asOf) => { SRC = { rows, name }; ASOF = asOf; fillFilters(); render(); });
