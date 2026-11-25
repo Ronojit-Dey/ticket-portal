@@ -5,12 +5,12 @@ const same = (pw, secret) => !!(pw && secret && timingSafeEqual(sha(pw), sha(sec
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
-  const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, UPLOAD_PASSWORD, VIEW_PASSWORD } = process.env;
-  if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY || !(UPLOAD_PASSWORD || VIEW_PASSWORD)) {
+   const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, VIEW_PASSWORD } = process.env;
+  if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY || !VIEW_PASSWORD) {
     return res.status(500).json({ error: 'Server is not configured' });
   }
   const { password, date } = req.body || {};
-  if (!same(password, VIEW_PASSWORD) && !same(password, UPLOAD_PASSWORD)) {
+    if (!same(password, VIEW_PASSWORD)) {
     await new Promise((r) => setTimeout(r, 800));
     return res.status(401).json({ error: 'Wrong password' });
   }
