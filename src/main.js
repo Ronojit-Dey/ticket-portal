@@ -2,6 +2,7 @@ import * as XLSX from 'xlsx';
 import './style.css';
 import { initSave } from './save.js';
 import { initHistory } from './history.js';
+import { initExport } from './export.js';
 
 /* ---------- 1. CONFIG: change behaviour here, not in the renderers ---------- */
 const CONFIG={staleDays:3,range:'ALL',ranges:{TODAY:1,'3D':3,'7D':7,ALL:Infinity},
@@ -97,3 +98,4 @@ $('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{SRC=awai
 boot()
 initSave(() => SRC);
 initHistory((rows, name, asOf) => { SRC = { rows, name }; ASOF = asOf; fillFilters(); render(); });
+initExport(() => SRC);

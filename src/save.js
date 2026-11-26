@@ -1,6 +1,6 @@
 const p = (n) => String(n).padStart(2, '0');
 
-function dateFrom(v) {
+export function dateFrom(v) {
      if (v instanceof Date && !isNaN(v)) {
     const d = new Date(v.getTime() + 12 * 3600e3); // lands mid-day, so a slight shift can't change the date
     return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
