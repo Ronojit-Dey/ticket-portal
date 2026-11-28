@@ -37,9 +37,15 @@ def main():
     for r in recs:
         fresh = bool(r["last_modified"]) and datetime.fromisoformat(r["last_modified"]) >= cutoff
         text = r["summary"]["text"]
+        maxn = max((c["n"] for c in r["comments"]), default=0)
         if not text:
             pending += 1
             text = "Summary pending" if r["comments"] else "No comments yet. " + r["description"][:200]
+        elif r["summary"]["upto"] < maxn:
+            pending += 1
+            last = next((c for c in reversed(r["comments"]) if c["text"]), None)
+            text += (f" [Update pending. Latest: {last['author']}: {last['text'][:200]}]"
+                     if last else " [Update pending]")
         new += fresh
         ws.append([today, r["title"], r["ticket"],
                    "New Update" if fresh else "No new Update",
