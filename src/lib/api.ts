@@ -1,0 +1,62 @@
+import type { Ticket } from './types';
+
+type Result<T> = { ok: true; data: T } | { ok: false; status: number; error: string };
+
+async function post<T>(path: string, body: unknown): Promise<Result<T>> {
+  try {
+    const res = await fetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      return { ok: false, status: res.status, error: (data as { error?: string }).error ?? `Failed (${res.status})` };
+    }
+    return { ok: true, data: data as T };
+  } catch {
+    return { ok: false, status: 0, error: 'Network error. Try again.' };
+  }
+}
+
+export type SnapshotRow = {
+  snapshot_date: string;
+  ticket_number: number;
+  description: string | null;
+  status_today: string | null;
+  last_updated: string | null;
+  last_assigned: string | null;
+  progress: string | null;
+  ticket_status: string | null;
+};
+
+export const fetchSnapshot = (password: string, date?: string) =>
+  post<{ date?: string; dates: string[]; rows: SnapshotRow[] }>('/api/snapshots', { password, date });
+
+export const sendSnapshot = (name: string, password: string, day: string, rows: Ticket[], sourceFile: string) =>
+  post<{ ok: boolean; saved: number }>('/api/ingest', {
+    name,
+    password,
+    source_file: sourceFile,
+    rows: rows.map((t) => ({
+      snapshot_date: day,
+      ticket_number: t.ticketNo,
+      description: t.description,
+      status_today: t.todayStatus,
+      last_updated: t.lastUpdated || null,
+      last_assigned: t.assignee,
+      progress: t.progress,
+      ticket_status: t.status,
+    })),
+  });
+
+export const fromSnapshotRow = (r: SnapshotRow): Ticket => ({
+  date: r.snapshot_date,
+  description: r.description ?? '',
+  ticketNo: r.ticket_number,
+  todayStatus: r.status_today ?? '',
+  lastUpdated: r.last_updated ?? '',
+  assignee: r.last_assigned || 'Unassigned',
+  progress: r.progress ?? '',
+  status: r.ticket_status === 'Closed' ? 'Closed' : 'Open',
+});

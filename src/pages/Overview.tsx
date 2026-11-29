@@ -3,6 +3,7 @@ import { FileSpreadsheet } from 'lucide-react';
 import PageHeader from '../components/PageHeader';
 import Card from '../components/Card';
 import UploadButton from '../components/UploadButton';
+import ReportActions from '../components/ReportActions';
 import RangeTabs from '../components/RangeTabs';
 import Notice from '../components/Notice';
 import Kpis from '../components/Kpis';
@@ -26,7 +27,7 @@ export default function Overview() {
 
   return (
     <>
-      <PageHeader title="Ticket overview" subtitle="Daily executive report" actions={<UploadButton />} />
+      <PageHeader title="Ticket overview" subtitle="Daily executive report" actions={<ReportActions />} />
       <Notice />
 
       {!source ? (
@@ -44,7 +45,7 @@ export default function Overview() {
         <>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-muted">
-              {reportDate(source.rows.find((r) => r.date)?.date)} · {source.name}
+              {reportDate(source.day)} · {source.name}
             </p>
             <RangeTabs />
           </div>
