@@ -10,3 +10,14 @@ export type Ticket = {
 };
 
 export type RangeKey = 'TODAY' | '3D' | '7D' | 'ALL';
+
+export type ActivityEvent = {
+  time: string; // ISO timestamp (UTC)
+  ticketNo: number;
+  commentNo: number;
+  title: string;
+  person: string; // display name
+  username: string;
+  kind: string; // comment | reassigned | status | closed | reopened | update
+  detail: string;
+};

@@ -75,7 +75,7 @@ function SendForm({ onClose }: { onClose: () => void }) {
     if (name.trim().length < 2 || !pw) return setMsg({ ok: false, text: 'Enter your name and the upload password.' });
     setBusy(true);
     setMsg(null);
-    const res = await sendSnapshot(name.trim(), pw, source.day, source.rows, source.name);
+    const res = await sendSnapshot(name.trim(), pw, source.day, source.rows, source.events, source.name);
     setBusy(false);
     setPw('');
     if (!res.ok) return setMsg({ ok: false, text: res.status === 401 ? 'Wrong password.' : res.error });
@@ -84,14 +84,17 @@ function SendForm({ onClose }: { onClose: () => void }) {
     } catch {
       /* ignore */
     }
-    setMsg({ ok: true, text: `Saved ${res.data.saved} tickets for ${source.day}.` });
+    setMsg({
+      ok: true,
+      text: `Saved ${res.data.saved} tickets${res.data.events ? ` and ${res.data.events} activity events` : ''} for ${source.day}.`,
+    });
   };
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">
       <p className="text-sm text-muted">
-        Send {source.rows.length} tickets dated {source.day || '(no date)'}? Sending the same date again replaces that
-        day.
+        Send {source.rows.length} tickets{source.events.length ? ` and ${source.events.length} activity events` : ''} dated{' '}
+        {source.day || '(no date)'}? Sending the same date again replaces that day.
       </p>
       {!msg?.ok && (
         <>

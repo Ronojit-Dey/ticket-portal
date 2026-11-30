@@ -1,4 +1,4 @@
-import type { Ticket } from './types';
+import type { ActivityEvent, Ticket } from './types';
 
 type Result<T> = { ok: true; data: T } | { ok: false; status: number; error: string };
 
@@ -33,11 +33,28 @@ export type SnapshotRow = {
 export const fetchSnapshot = (password: string, date?: string) =>
   post<{ date?: string; dates: string[]; rows: SnapshotRow[] }>('/api/snapshots', { password, date });
 
-export const sendSnapshot = (name: string, password: string, day: string, rows: Ticket[], sourceFile: string) =>
-  post<{ ok: boolean; saved: number }>('/api/ingest', {
+export const sendSnapshot = (
+  name: string,
+  password: string,
+  day: string,
+  rows: Ticket[],
+  events: ActivityEvent[],
+  sourceFile: string,
+) =>
+  post<{ ok: boolean; saved: number; events: number }>('/api/ingest', {
     name,
     password,
     source_file: sourceFile,
+    events: events.map((e) => ({
+      ticket_number: e.ticketNo,
+      comment_no: e.commentNo,
+      event_time: e.time,
+      actor: e.username,
+      actor_name: e.person,
+      event_type: e.kind,
+      ticket_title: e.title,
+      detail: e.detail,
+    })),
     rows: rows.map((t) => ({
       snapshot_date: day,
       ticket_number: t.ticketNo,

@@ -1,4 +1,4 @@
-import type { RangeKey, Ticket } from './types';
+import type { ActivityEvent, RangeKey, Ticket } from './types';
 
 export const DAY = 864e5;
 export const RANGE_DAYS: Record<RangeKey, number> = { TODAY: 1, '3D': 3, '7D': 7, ALL: Infinity };
@@ -52,11 +52,40 @@ export function toTicket(raw: Record<string, unknown>): Ticket {
   };
 }
 
-export async function parseWorkbook(file: File): Promise<Ticket[]> {
+/** Reads one row of the optional "Activity" sheet; returns null when the row is unusable. */
+export function toEvent(raw: Record<string, unknown>): ActivityEvent | null {
+  const k: Record<string, unknown> = {};
+  for (const h of Object.keys(raw)) k[h.trim().toLowerCase()] = raw[h];
+  const when = new Date(String(k['event time (utc)'] ?? ''));
+  const ticketNo = Number(k['ticket number']);
+  const commentNo = Number(k['comment no']);
+  const username = String(k['username'] ?? '').trim();
+  if (isNaN(when.getTime()) || !Number.isInteger(ticketNo) || !Number.isInteger(commentNo) || !username) return null;
+  return {
+    time: when.toISOString(),
+    ticketNo,
+    commentNo,
+    title: String(k['ticket title'] ?? ''),
+    person: String(k['person'] ?? '').trim() || username,
+    username,
+    kind: String(k['event type'] ?? 'comment') || 'comment',
+    detail: String(k['detail'] ?? ''),
+  };
+}
+
+export async function parseWorkbook(file: File): Promise<{ tickets: Ticket[]; events: ActivityEvent[] }> {
   const XLSX = await import('xlsx'); // loaded only when a file is chosen
   const wb = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
   const raw = XLSX.utils.sheet_to_json<Record<string, unknown>>(wb.Sheets[wb.SheetNames[0]], { defval: '' });
-  return raw.map(toTicket).filter((t) => Number.isFinite(t.ticketNo) && t.ticketNo > 0);
+  const tickets = raw.map(toTicket).filter((t) => Number.isFinite(t.ticketNo) && t.ticketNo > 0);
+  const sheet = wb.Sheets['Activity'];
+  const events = sheet
+    ? XLSX.utils
+        .sheet_to_json<Record<string, unknown>>(sheet, { defval: '' })
+        .map(toEvent)
+        .filter((e): e is ActivityEvent => e !== null)
+    : [];
+  return { tickets, events };
 }
 
 /* ---------- selectors ---------- */

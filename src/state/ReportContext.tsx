@@ -1,10 +1,11 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { RangeKey, Ticket } from '../lib/types';
+import type { ActivityEvent, RangeKey, Ticket } from '../lib/types';
 import { inRange, parseWorkbook } from '../lib/report';
 import { fetchSnapshot, fromSnapshotRow } from '../lib/api';
 
 export type Source = {
   rows: Ticket[];
+  events: ActivityEvent[]; // activity from the uploaded file (empty for saved reports)
   name: string;
   now: number;
   origin: 'file' | 'saved';
@@ -43,14 +44,17 @@ export function ReportProvider({ children }: { children: ReactNode }) {
 
   const loadFile = useCallback(async (file: File) => {
     try {
-      const rows = await parseWorkbook(file);
+      const { tickets: rows, events } = await parseWorkbook(file);
       if (!rows.length) {
         setNotice({ kind: 'error', text: 'No ticket rows found. Check that the column names match the report format.' });
         return;
       }
       const day = rows.find((r) => r.date)?.date ?? '';
-      setSource({ rows, name: file.name, now: Date.now(), origin: 'file', day });
-      setNotice({ kind: 'ok', text: `Loaded ${rows.length} tickets from ${file.name}.` });
+      setSource({ rows, events, name: file.name, now: Date.now(), origin: 'file', day });
+      setNotice({
+        kind: 'ok',
+        text: `Loaded ${rows.length} tickets${events.length ? ` and ${events.length} activity events` : ''} from ${file.name}.`,
+      });
     } catch {
       setNotice({ kind: 'error', text: 'Could not read this file. Use the .xlsx report made by the scraper.' });
     }
@@ -83,6 +87,7 @@ export function ReportProvider({ children }: { children: ReactNode }) {
     const endOfDay = new Date(`${day}T23:59:59+05:30`).getTime();
     setSource({
       rows: res.data.rows.map(fromSnapshotRow),
+      events: [],
       name: `Saved report ${day}`,
       now: Math.min(endOfDay, Date.now()),
       origin: 'saved',
