@@ -13,8 +13,8 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: 'Server is not configured' });
   }
 
-  const { name, password, rows, source_file } = req.body || {};
-  if (!password || !timingSafeEqual(sha(password), sha(UPLOAD_PASSWORD))) {
+  const { name, password, rows, events, source_file } = req.body || {};
+  if (!password || !timingSafeEqual(sha(String(password).trim()), sha(String(UPLOAD_PASSWORD).trim()))) {
     await new Promise((r) => setTimeout(r, 800));
     return res.status(401).json({ error: 'Wrong password' });
   }
@@ -45,20 +45,58 @@ export default async function handler(req, res) {
     });
   }
 
+  // Optional activity events (one row per ticket comment or change)
+  const evMap = new Map();
+  if (events !== undefined) {
+    if (!Array.isArray(events) || events.length > 3000) {
+      return res.status(400).json({ error: 'events must be a list of at most 3000 items' });
+    }
+    for (const e of events) {
+      const t = parseInt(e.ticket_number, 10);
+      const c = parseInt(e.comment_no, 10);
+      const ts = e.event_time ? isoTs(e.event_time) : null;
+      if (!Number.isInteger(t) || !Number.isInteger(c) || !ts || !e.actor) {
+        return res.status(400).json({ error: `Invalid event: ticket ${e.ticket_number}, comment ${e.comment_no}` });
+      }
+      evMap.set(`${t}:${c}`, {
+        ticket_number: t,
+        comment_no: c,
+        event_time: ts,
+        actor: clip(e.actor, 80),
+        actor_name: clip(e.actor_name || e.actor, 80),
+        event_type: clip(e.event_type, 20) || 'comment',
+        ticket_title: clip(e.ticket_title, 500),
+        detail: clip(e.detail, 300),
+        uploaded_by: name.trim(),
+      });
+    }
+  }
+  const evs = [...evMap.values()];
+
   const headers = {
     apikey: SUPABASE_SERVICE_ROLE_KEY,
     Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
     'Content-Type': 'application/json',
   };
+  const upsert = (table, conflict, body) =>
+    fetch(`${SUPABASE_URL}/rest/v1/${table}?on_conflict=${conflict}`, {
+      method: 'POST',
+      headers: { ...headers, Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify(body),
+    });
 
-  const up = await fetch(`${SUPABASE_URL}/rest/v1/ticket_snapshots?on_conflict=snapshot_date,ticket_number`, {
-    method: 'POST',
-    headers: { ...headers, Prefer: 'resolution=merge-duplicates,return=minimal' },
-    body: JSON.stringify(clean),
-  });
+  const up = await upsert('ticket_snapshots', 'snapshot_date,ticket_number', clean);
   if (!up.ok) {
     console.error('Supabase upsert failed', up.status, await up.text());
     return res.status(502).json({ error: 'Database write failed' });
+  }
+
+  for (let i = 0; i < evs.length; i += 500) {
+    const ev = await upsert('ticket_events', 'ticket_number,comment_no', evs.slice(i, i + 500));
+    if (!ev.ok) {
+      console.error('Supabase events upsert failed', ev.status, await ev.text());
+      return res.status(502).json({ error: 'Tickets saved, but saving activity failed' });
+    }
   }
 
   await fetch(`${SUPABASE_URL}/rest/v1/upload_log`, {
@@ -72,5 +110,5 @@ export default async function handler(req, res) {
     }),
   });
 
-  return res.status(200).json({ ok: true, saved: clean.length });
+  return res.status(200).json({ ok: true, saved: clean.length, events: evs.length });
 }
