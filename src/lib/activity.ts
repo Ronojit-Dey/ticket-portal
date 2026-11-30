@@ -1,126 +1,63 @@
-import { useMemo, useState, type FormEvent } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
-import PageHeader from '../components/PageHeader';
-import Card from '../components/Card';
-import ActivityGrid from '../components/ActivityGrid';
-import { fieldClass, ghostBtn, primaryBtn } from '../components/Modal';
-import { useEvents } from '../hooks/useEvents';
-import { groupWeek, weekStats } from '../lib/activity';
-import { addDays, istDay, mondayOf, rangeLabel, todayIST } from '../lib/week';
+import type { ActivityEvent } from './types';
+import { istDay } from './week';
 
-function Stat({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="rounded-2xl bg-surface-2 px-4 py-2.5">
-      <p className="text-[11px] uppercase tracking-wider text-muted">{label}</p>
-      <p className="text-xl font-semibold">{value}</p>
-    </div>
-  );
+export type TicketBlock = { ticketNo: number; title: string; events: ActivityEvent[]; kind: string };
+export type PersonRow = { username: string; name: string; total: number; days: Record<string, TicketBlock[]> };
+
+// Strongest event type wins when one ticket has several events in a day
+const RANK = ['closed', 'reopened', 'reassigned', 'status', 'comment', 'update'];
+const rank = (k: string) => (RANK.indexOf(k) === -1 ? RANK.length : RANK.indexOf(k));
+
+export function groupWeek(events: ActivityEvent[], days: string[]): PersonRow[] {
+  const inWeek = new Set(days);
+  const people = new Map<string, PersonRow>();
+  for (const e of events) {
+    const d = istDay(e.time);
+    if (!inWeek.has(d)) continue;
+    let p = people.get(e.username);
+    if (!p) {
+      p = { username: e.username, name: e.person, total: 0, days: {} };
+      people.set(e.username, p);
+    }
+    p.total++;
+    const list = (p.days[d] ??= []);
+    let b = list.find((x) => x.ticketNo === e.ticketNo);
+    if (!b) {
+      b = { ticketNo: e.ticketNo, title: e.title, events: [], kind: e.kind };
+      list.push(b);
+    }
+    b.events.push(e);
+    if (rank(e.kind) < rank(b.kind)) b.kind = e.kind;
+  }
+  for (const p of people.values()) {
+    for (const d of Object.keys(p.days)) {
+      p.days[d].sort((a, b) => b.events.length - a.events.length || a.ticketNo - b.ticketNo);
+    }
+  }
+  return [...people.values()].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
 }
 
-function Unlock({ onSubmit }: { onSubmit: (pw: string) => Promise<string> }) {
-  const [pw, setPw] = useState('');
-  const [err, setErr] = useState('');
-  const [busy, setBusy] = useState(false);
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!pw) return setErr('Enter the view password.');
-    setBusy(true);
-    const r = await onSubmit(pw);
-    setBusy(false);
-    setPw('');
-    setErr(r === 'unauthorized' ? 'Wrong password.' : r === 'error' ? 'Could not load activity. Try again.' : '');
-  };
-  return (
-    <Card title="Enter the view password" subtitle="Activity is stored in the database and is protected.">
-      <form onSubmit={submit} className="flex max-w-sm flex-col gap-3">
-        <input
-          type="password"
-          value={pw}
-          onChange={(e) => setPw(e.target.value)}
-          placeholder="View password"
-          autoComplete="new-password"
-          className={fieldClass}
-        />
-        <p role="alert" className="min-h-5 text-sm text-[#c2410c]">
-          {err}
-        </p>
-        <button type="submit" disabled={busy} className={`${primaryBtn} self-start`}>
-          {busy ? 'Loading...' : 'View activity'}
-        </button>
-      </form>
-    </Card>
-  );
+export function weekStats(people: PersonRow[]) {
+  const tickets = new Set<number>();
+  let events = 0;
+  let closed = 0;
+  for (const p of people) {
+    for (const blocks of Object.values(p.days)) {
+      for (const b of blocks) {
+        tickets.add(b.ticketNo);
+        events += b.events.length;
+        closed += b.events.filter((e) => e.kind === 'closed').length;
+      }
+    }
+  }
+  return { events, people: people.length, tickets: tickets.size, closed };
 }
 
-export default function Activity() {
-  const today = todayIST();
-  const [anchor, setAnchor] = useState(today);
-  const start = mondayOf(anchor);
-  const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(start, i)), [start]);
-  const { status, events, latest, error, run } = useEvents(start, addDays(start, 7));
-  const stats = useMemo(() => weekStats(groupWeek(events, days)), [events, days]);
-  const latestDay = latest ? istDay(latest) : null;
-  const round = 'grid size-10 place-items-center rounded-full bg-surface shadow-sm transition-colors hover:bg-surface-2';
-
-  const controls = (
-    <div className="flex flex-wrap items-center gap-2">
-      <button type="button" aria-label="Previous week" onClick={() => setAnchor(addDays(start, -7))} className={round}>
-        <ChevronLeft size={18} />
-      </button>
-      <button type="button" aria-label="Next week" onClick={() => setAnchor(addDays(start, 7))} className={round}>
-        <ChevronRight size={18} />
-      </button>
-      <button type="button" onClick={() => setAnchor(today)} className={ghostBtn}>
-        This week
-      </button>
-      <input
-        type="date"
-        aria-label="Jump to date"
-        value={anchor}
-        onChange={(e) => e.target.value && setAnchor(e.target.value)}
-        className="rounded-full bg-surface px-3.5 py-2 text-sm shadow-sm outline-none"
-      />
-    </div>
-  );
-
-  return (
-    <>
-      <PageHeader title="Activity" subtitle="Who worked on what, day by day" actions={controls} />
-
-      {status === 'locked' && <Unlock onSubmit={run} />}
-
-      {status === 'error' && (
-        <div role="alert" className="mb-4 rounded-2xl bg-[#ffe9e2] px-4 py-3 text-sm text-[#9a2a0c]">
-          {error}{' '}
-          <button type="button" className="font-semibold underline" onClick={() => run()}>
-            Retry
-          </button>
-        </div>
-      )}
-
-      {(status === 'ok' || status === 'loading') && (
-        <Card
-          title="Weekly timeline"
-          subtitle={`${rangeLabel(days[0], days[6])}${status === 'loading' ? ' · loading...' : ''}`}
-          action={
-            <div className="hidden gap-2 md:flex">
-              <Stat label="Events" value={stats.events} />
-              <Stat label="People" value={stats.people} />
-              <Stat label="Tickets" value={stats.tickets} />
-              <Stat label="Closed" value={stats.closed} />
-            </div>
-          }
-        >
-          <div className={status === 'loading' ? 'opacity-60 transition-opacity' : 'transition-opacity'}>
-            <ActivityGrid days={days} events={events} today={today} />
-          </div>
-          {status === 'ok' && stats.events === 0 && latestDay && latestDay < days[0] && (
-            <button type="button" onClick={() => setAnchor(latestDay)} className={`${ghostBtn} mx-auto mt-2 block`}>
-              Jump to the latest activity ({latestDay})
-            </button>
-          )}
-        </Card>
-      )}
-    </>
-  );
-}
+export const KIND_STYLE: Record<string, string> = {
+  closed: 'bg-lime text-ink',
+  reopened: 'bg-[#ffd9cc] text-[#8a2a0c]',
+  reassigned: 'bg-[#dfe9fb] text-[#1f3a73]',
+  status: 'bg-[#dfe9fb] text-[#1f3a73]',
+  comment: 'bg-surface text-ink ring-1 ring-line shadow-sm',
+  update: 'bg-surface text-muted ring-1 ring-line',
+};
