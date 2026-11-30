@@ -27,6 +27,8 @@ type ReportCtx = {
   loadFile: (f: File) => Promise<void>;
   loadSaved: (date?: string, password?: string) => Promise<LoadResult>;
   hasViewPassword: boolean;
+  getViewPassword: () => string;
+  setViewPassword: (pw: string) => void;
   savedDates: string[];
   reset: () => void;
 };
@@ -97,6 +99,12 @@ export function ReportProvider({ children }: { children: ReactNode }) {
     return 'ok';
   }, []);
 
+  const getViewPassword = useCallback(() => viewPw.current, []);
+  const setViewPassword = useCallback((pw: string) => {
+    viewPw.current = pw;
+    setHasViewPassword(Boolean(pw));
+  }, []);
+
   const reset = useCallback(() => {
     setSource(null);
     setNotice(null);
@@ -111,9 +119,9 @@ export function ReportProvider({ children }: { children: ReactNode }) {
   const value = useMemo(
     () => ({
       source, rows, now, range, setRange, staleDays, setStaleDays, notice, setNotice,
-      loadFile, loadSaved, hasViewPassword, savedDates, reset,
+      loadFile, loadSaved, hasViewPassword, getViewPassword, setViewPassword, savedDates, reset,
     }),
-    [source, rows, now, range, staleDays, notice, loadFile, loadSaved, hasViewPassword, savedDates, reset],
+    [source, rows, now, range, staleDays, notice, loadFile, loadSaved, hasViewPassword, getViewPassword, setViewPassword, savedDates, reset],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

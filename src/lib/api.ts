@@ -77,3 +77,28 @@ export const fromSnapshotRow = (r: SnapshotRow): Ticket => ({
   progress: r.progress ?? '',
   status: r.ticket_status === 'Closed' ? 'Closed' : 'Open',
 });
+
+export type EventRow = {
+  ticket_number: number;
+  comment_no: number;
+  event_time: string;
+  actor: string;
+  actor_name: string;
+  event_type: string;
+  ticket_title: string | null;
+  detail: string | null;
+};
+
+export const fetchEvents = (password: string, from: string, to: string) =>
+  post<{ events: EventRow[]; latest: string | null }>('/api/events', { password, from, to });
+
+export const fromEventRow = (r: EventRow): ActivityEvent => ({
+  time: r.event_time,
+  ticketNo: r.ticket_number,
+  commentNo: r.comment_no,
+  title: r.ticket_title ?? '',
+  person: r.actor_name || r.actor,
+  username: r.actor,
+  kind: r.event_type,
+  detail: r.detail ?? '',
+});
