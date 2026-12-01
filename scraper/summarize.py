@@ -22,6 +22,10 @@ Write the updated summary."""
 CALLS = 0
 
 BAD = {}   # model -> failures this run; 2 strikes and it is skipped
+COOL = {}    # model -> time until which it is skipped (temporary errors)
+DEAD = set() # models or providers that cannot work this run (404, bad key, no balance)
+
+
 
 def models_for(name):
     m = CFG["models"].get(name) or []
@@ -43,42 +47,47 @@ def call(name, prompt, model, key):
     return r.json()["choices"][0]["message"]["content"]
 
 
+
 def ask(prompt):
     global CALLS
     CALLS += 1
-    for round_no in range(2):
+    for round_no in range(3):
         tried = False
         for name in CFG["providers"]:
             key = os.getenv(f"{name.upper()}_API_KEY")
-            if not key:
+            if not key or name in DEAD:
                 continue
             for model in models_for(name):
-                if BAD.get(model, 0) >= 2:
+                if model in DEAD or COOL.get(model, 0) > time.time():
                     continue
                 tried = True
                 try:
                     text = call(name, prompt, model, key)
                     if text and text.strip():
-                        BAD[model] = 0
                         print(f"   answered by {name}/{model}")
                         return text.strip()
                     print(f"   {name}/{model}: empty reply")
-                    BAD[model] = BAD.get(model, 0) + 1
+                    COOL[model] = time.time() + 60
                 except requests.HTTPError as e:
                     code = e.response.status_code
                     print(f"   {name}/{model}: HTTP {code} {e.response.text[:100]!r}")
-                    if code in (401, 403):
-                        for m in models_for(name):
-                            BAD[m] = 99
+                    if code in (401, 402, 403):
+                        DEAD.add(name)            # key or balance problem: skip this provider
                         break
-                    BAD[model] = 99 if code == 404 else BAD.get(model, 0) + 1
+                    if code == 404:
+                        DEAD.add(model)           # model name retired or wrong
+                    else:
+                        COOL[model] = time.time() + 60
                 except Exception as e:
                     print(f"   {name}/{model}: {type(e).__name__}")
-                    BAD[model] = BAD.get(model, 0) + 1
+                    COOL[model] = time.time() + 60
         if not tried:
-            break
-        if round_no == 0:
-            time.sleep(10)
+            waits = [COOL[m] - time.time() for m in COOL if m not in DEAD and COOL[m] > time.time()]
+            if not waits:
+                break
+            time.sleep(min(min(waits) + 1, 30))
+        else:
+            time.sleep(15)
     return None
 
 

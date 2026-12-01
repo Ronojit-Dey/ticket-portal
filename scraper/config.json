@@ -1,0 +1,15 @@
+{
+  "active_days": 30,
+  "closed_days": 7,
+  "min_ticket_id": 0,
+  "exclude": [],
+  "summarizer": {
+  "models": {
+  "gemini": ["gemini-3.5-flash", "gemini-flash-latest", "gemini-3.1-flash-lite", "gemini-flash-lite-latest", "gemma-4-31b-it"],
+  "openrouter": ["openai/gpt-4o"],
+  "deepseek": ["deepseek-flash", "deepseek-v4-pro"]
+},
+  "max_calls": 25,
+  "pause_seconds": 6
+}
+}
