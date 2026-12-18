@@ -2,9 +2,11 @@ import { useMemo } from 'react';
 import { useReport } from '../state/ReportContext';
 import { idleDays, isStale } from '../lib/report';
 import Card from './Card';
+import { useTicketDialog } from '../state/TicketDialogContext';
 
 export default function StaleAlerts() {
   const { rows, now, staleDays, setStaleDays } = useReport();
+  const openTicket = useTicketDialog();
   const stale = useMemo(
     () => rows.filter((t) => isStale(t, now, staleDays)).sort((a, b) => idleDays(b, now) - idleDays(a, now)),
     [rows, now, staleDays],
@@ -36,7 +38,13 @@ export default function StaleAlerts() {
         {stale.map((t) => (
           <li key={t.ticketNo} className="flex items-center justify-between gap-3 rounded-2xl bg-surface-2 px-3.5 py-2.5">
             <div className="min-w-0">
-              <p className="truncate text-sm font-medium">{t.description}</p>
+              <button
+                type="button"
+                onClick={() => openTicket(t)}
+                className="line-clamp-2 text-left text-sm font-medium hover:underline"
+              >
+                {t.description}
+              </button>
               <p className="text-xs text-muted">
                 #{t.ticketNo} · {t.assignee}
               </p>

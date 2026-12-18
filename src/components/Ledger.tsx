@@ -4,6 +4,8 @@ import { Search } from 'lucide-react';
 import { useReport } from '../state/ReportContext';
 import { initials, ms, relTime } from '../lib/report';
 import Card from './Card';
+import ExpandableText from './ExpandableText';
+import { useTicketDialog } from '../state/TicketDialogContext';
 import { cx } from '../lib/cx';
 
 const field =
@@ -11,6 +13,7 @@ const field =
 
 export default function Ledger({ limit }: { limit?: number }) {
   const { rows, now } = useReport();
+  const openTicket = useTicketDialog();
   const [q, setQ] = useState('');
   const [status, setStatus] = useState('all');
   const [owner, setOwner] = useState('all');
@@ -88,8 +91,14 @@ export default function Ledger({ limit }: { limit?: number }) {
               <tr key={t.ticketNo} className="border-t border-line align-top">
                 <td className="px-2 py-3 font-semibold">{t.ticketNo}</td>
                 <td className="px-2 py-3">
-                  <p className="font-medium">{t.description}</p>
-                  <p className="mt-0.5 line-clamp-2 max-w-[460px] text-xs text-muted">{t.progress}</p>
+                  <button
+                    type="button"
+                    onClick={() => openTicket(t)}
+                    className="text-left font-medium underline-offset-2 hover:underline"
+                  >
+                    {t.description}
+                  </button>
+                  <ExpandableText text={t.progress} lines={2} className="mt-0.5 max-w-[460px] text-xs text-muted" />
                 </td>
                 <td className="px-2 py-3">
                   <span

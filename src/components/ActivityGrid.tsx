@@ -71,7 +71,7 @@ export default function ActivityGrid({ days, events, today }: { days: string[]; 
                     <span className={cx('rounded-full px-2 py-0.5 text-[11px] font-medium', KIND_STYLE[e.kind] ?? KIND_STYLE.update)}>
                       {e.kind}
                     </span>
-                    <span className="min-w-0 break-words text-muted">{e.detail || '-'}</span>
+                    <span className="min-w-0 whitespace-pre-line break-words text-muted">{e.detail || '-'}</span>
                   </li>
                 ))}
               </ul>
@@ -92,7 +92,9 @@ function PersonLine({ p, days, today, onOpen }: { p: PersonRow; days: string[]; 
         </span>
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold">{p.name}</p>
-          <p className="text-xs text-muted">{p.total} events</p>
+          <p className="text-xs text-muted">
+            {p.total} {p.total === 1 ? 'event' : 'events'}
+          </p>
         </div>
       </div>
       {days.map((d) => {
@@ -112,11 +114,11 @@ function PersonLine({ p, days, today, onOpen }: { p: PersonRow; days: string[]; 
                 onClick={() => onOpen(d)}
                 title={`#${b.ticketNo} ${b.title}`}
                 className={cx(
-                  'flex w-full items-center justify-between gap-1.5 rounded-lg px-2 py-1 text-left text-[11px] font-medium transition hover:brightness-95',
+                  'flex w-full items-start justify-between gap-1.5 rounded-lg px-2 py-1 text-left text-[11px] font-medium transition hover:brightness-95',
                   KIND_STYLE[b.kind] ?? KIND_STYLE.update,
                 )}
               >
-                <span className="truncate">
+                <span className="line-clamp-2 break-words">
                   #{b.ticketNo} {b.title}
                 </span>
                 <span className="shrink-0 opacity-60">{b.events.length}</span>
