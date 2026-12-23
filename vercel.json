@@ -1,3 +1,11 @@
 {
-  "rewrites": [{ "source": "/((?!api/).*)", "destination": "/index.html" }]
+  "rewrites": [
+    { "source": "/.well-known/oauth-protected-resource", "destination": "/api/oauth?route=resource-metadata" },
+    { "source": "/.well-known/oauth-protected-resource/:path*", "destination": "/api/oauth?route=resource-metadata" },
+    { "source": "/.well-known/oauth-authorization-server", "destination": "/api/oauth?route=as-metadata" },
+    { "source": "/authorize", "destination": "/api/oauth?route=authorize" },
+    { "source": "/token", "destination": "/api/oauth?route=token" },
+    { "source": "/register", "destination": "/api/oauth?route=register" },
+    { "source": "/((?!api/).*)", "destination": "/index.html" }
+  ]
 }
