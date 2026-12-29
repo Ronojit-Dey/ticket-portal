@@ -4,6 +4,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 from events import build_events
+from deployments import build_deployments
 
 IST = timezone(timedelta(hours=5, minutes=30))
 WINDOW_HOURS = 24
@@ -13,10 +14,21 @@ WIDTHS = [12, 45, 14, 16, 18, 18, 80, 14]
 EV_HEADERS = ["Event time (UTC)", "Event time (IST)", "Ticket number", "Comment no",
               "Ticket title", "Person", "Username", "Event type", "Detail"]
 EV_WIDTHS = [22, 18, 14, 12, 45, 20, 18, 14, 90]
+LIVE_HEADERS = ["Ticket number", "Request comment", "Ticket title", "Status", "Confidence", "Kind", "Requested by",
+                "Requested (UTC)", "Requested (IST)", "Deployer", "Reported live (UTC)", "Reported live (IST)",
+                "Confirm comment", "Lead time (min)", "Revisions", "Files", "Reason", "Confirm text", "Flags",
+                "Problem note", "First seen (UTC)"]
+LIVE_WIDTHS = [12, 12, 40, 12, 12, 18, 18, 22, 18, 16, 22, 18, 12, 12, 18, 50, 40, 30, 36, 50, 22]
 
 
 def to_ist(iso):
     return datetime.fromisoformat(iso).astimezone(IST).replace(tzinfo=None) if iso else None
+
+
+def ist_text(utc_iso):
+    if not utc_iso:
+        return ""
+    return datetime.fromisoformat(utc_iso.replace("Z", "+00:00")).astimezone(IST).strftime("%Y-%m-%d %H:%M")
 
 
 def current_ids():
@@ -85,11 +97,26 @@ def main():
                    e["title"], e["person"], e["username"], e["kind"], e["detail"]])
     style(wa, EV_WIDTHS, {4, 8})
 
+    live = build_deployments(ids)
+    wl = wb.create_sheet("Live changes")
+    wl.append(LIVE_HEADERS)
+    for d in live:
+        wl.append([d["ticket"], d["request_comment"], d["title"], d["status"], d["confidence"], d["kind"], d["requested_by"],
+                   d["requested_utc"], ist_text(d["requested_utc"]), d["deployer"], d["live_utc"] or "", ist_text(d["live_utc"]),
+                   d["confirm_comment"] if d["confirm_comment"] is not None else "",
+                   d["lead_minutes"] if d["lead_minutes"] is not None else "", d["revisions"], d["files"], d["reason"],
+                   d["confirm_text"], d["flags"], d["problem_note"], d["first_seen_utc"]])
+    style(wl, LIVE_WIDTHS, {2, 15, 16, 17, 18, 19})
+
     os.makedirs("data/reports", exist_ok=True)
     out = f"data/reports/Daily_Ticket_Report_{today:%Y-%m-%d}.xlsx"
     wb.save(out)
     people = len({e["username"] for e in events})
-    print(f"Saved {out} | tickets={len(recs)} new_updates={new} summary_pending={pending} | events={len(events)} people={people}")
+    going = sum(d["status"] == "requested" for d in live)
+    check = sum(d["status"] == "unclear" for d in live)
+    probs = sum("problem_reported" in d["flags"] for d in live)
+    print(f"Saved {out} | tickets={len(recs)} new_updates={new} summary_pending={pending} | events={len(events)} people={people}"
+          f" | live_changes={len(live)} going_live={going} needs_check={check} problems={probs}")
 
 
 main()

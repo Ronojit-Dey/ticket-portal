@@ -1,11 +1,12 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { ActivityEvent, RangeKey, Ticket } from '../lib/types';
+import type { ActivityEvent, LiveChange, RangeKey, Ticket } from '../lib/types';
 import { inRange, parseWorkbook } from '../lib/report';
 import { fetchSnapshot, fromSnapshotRow } from '../lib/api';
 
 export type Source = {
   rows: Ticket[];
   events: ActivityEvent[]; // activity from the uploaded file (empty for saved reports)
+  live: LiveChange[]; // live changes from the uploaded file (empty for saved reports)
   name: string;
   now: number;
   origin: 'file' | 'saved';
@@ -46,16 +47,20 @@ export function ReportProvider({ children }: { children: ReactNode }) {
 
   const loadFile = useCallback(async (file: File) => {
     try {
-      const { tickets: rows, events } = await parseWorkbook(file);
+      const { tickets: rows, events, live } = await parseWorkbook(file);
       if (!rows.length) {
         setNotice({ kind: 'error', text: 'No ticket rows found. Check that the column names match the report format.' });
         return;
       }
       const day = rows.find((r) => r.date)?.date ?? '';
-      setSource({ rows, events, name: file.name, now: Date.now(), origin: 'file', day });
+      setSource({ rows, events, live, name: file.name, now: Date.now(), origin: 'file', day });
+      const extra = [
+        events.length ? `${events.length} activity events` : '',
+        live.length ? `${live.length} live changes` : '',
+      ].filter(Boolean);
       setNotice({
         kind: 'ok',
-        text: `Loaded ${rows.length} tickets${events.length ? ` and ${events.length} activity events` : ''} from ${file.name}.`,
+        text: `Loaded ${rows.length} tickets${extra.length ? ` and ${extra.join(' and ')}` : ''} from ${file.name}.`,
       });
     } catch {
       setNotice({ kind: 'error', text: 'Could not read this file. Use the .xlsx report made by the scraper.' });
@@ -90,6 +95,7 @@ export function ReportProvider({ children }: { children: ReactNode }) {
     setSource({
       rows: res.data.rows.map(fromSnapshotRow),
       events: [],
+      live: [],
       name: `Saved report ${day}`,
       now: Math.min(endOfDay, Date.now()),
       origin: 'saved',

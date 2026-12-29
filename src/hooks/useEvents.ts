@@ -24,7 +24,8 @@ export function useEvents(from: string, to: string) {
         return 'locked';
       }
       const id = ++req.current;
-      setState((s) => ({ ...s, status: 'loading', error: '' }));
+      // Stay on the unlock card while checking a typed password, so a wrong one can show its message
+      setState((s) => (s.status === 'locked' ? { ...s, error: '' } : { ...s, status: 'loading', error: '' }));
       const res = await fetchEvents(pw, from, to);
       if (id !== req.current) return 'ok'; // a newer request replaced this one
       if (!res.ok) {

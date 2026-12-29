@@ -21,3 +21,30 @@ export type ActivityEvent = {
   kind: string; // comment | reassigned | status | closed | reopened | update
   detail: string;
 };
+
+export type LiveStatus = 'requested' | 'live' | 'unclear' | 'not_live' | 'passed_on';
+export type LiveDecision = 'confirmed_live' | 'not_live' | 'problem' | 'verified';
+
+/** One upload request and what became of it. Times are ISO (UTC), '' when unknown. */
+export type LiveChange = {
+  ticketNo: number;
+  requestComment: number;
+  title: string;
+  status: LiveStatus;
+  confidence: 'high' | 'medium' | 'low';
+  kind: string;
+  requestedBy: string;
+  requestedAt: string;
+  deployer: string;
+  liveAt: string;
+  confirmComment: number | null;
+  leadMinutes: number | null;
+  revisions: string;
+  files: string;
+  reason: string;
+  confirmText: string;
+  flags: string;
+  problemNote: string;
+  firstSeen: string;
+  review: { decision: LiveDecision; note: string; by: string; at: string } | null;
+};

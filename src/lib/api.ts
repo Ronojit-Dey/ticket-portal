@@ -1,4 +1,4 @@
-import type { ActivityEvent, Ticket } from './types';
+import type { ActivityEvent, LiveChange, LiveDecision, Ticket } from './types';
 
 type Result<T> = { ok: true; data: T } | { ok: false; status: number; error: string };
 
@@ -39,9 +39,10 @@ export const sendSnapshot = (
   day: string,
   rows: Ticket[],
   events: ActivityEvent[],
+  live: LiveChange[],
   sourceFile: string,
 ) =>
-  post<{ ok: boolean; saved: number; events: number }>('/api/ingest', {
+  post<{ ok: boolean; saved: number; events: number; live: number }>('/api/ingest', {
     name,
     password,
     source_file: sourceFile,
@@ -54,6 +55,27 @@ export const sendSnapshot = (
       event_type: e.kind,
       ticket_title: e.title,
       detail: e.detail,
+    })),
+    live_changes: live.map((l) => ({
+      ticket_number: l.ticketNo,
+      request_comment: l.requestComment,
+      ticket_title: l.title,
+      status: l.status,
+      confidence: l.confidence,
+      kind: l.kind,
+      requested_by: l.requestedBy,
+      requested_at: l.requestedAt || null,
+      deployer: l.deployer,
+      live_at: l.liveAt || null,
+      confirm_comment: l.confirmComment,
+      lead_minutes: l.leadMinutes,
+      revisions: l.revisions,
+      files: l.files,
+      reason: l.reason,
+      confirm_text: l.confirmText,
+      flags: l.flags,
+      problem_note: l.problemNote,
+      first_seen: l.firstSeen || null,
     })),
     rows: rows.map((t) => ({
       snapshot_date: day,
@@ -102,3 +124,69 @@ export const fromEventRow = (r: EventRow): ActivityEvent => ({
   kind: r.event_type,
   detail: r.detail ?? '',
 });
+
+export type LiveRow = {
+  ticket_number: number;
+  request_comment: number;
+  ticket_title: string | null;
+  status: LiveChange['status'];
+  confidence: LiveChange['confidence'];
+  kind: string | null;
+  requested_by: string | null;
+  requested_at: string | null;
+  deployer: string | null;
+  live_at: string | null;
+  confirm_comment: number | null;
+  lead_minutes: number | null;
+  revisions: string | null;
+  files: string | null;
+  reason: string | null;
+  confirm_text: string | null;
+  flags: string | null;
+  problem_note: string | null;
+  first_seen: string | null;
+  review: { decision: LiveDecision; note: string | null; reviewed_by: string; reviewed_at: string } | null;
+};
+
+export const fetchLive = (password: string, days: number) =>
+  post<{ changes: LiveRow[] }>('/api/live', { password, days });
+
+export const fromLiveRow = (r: LiveRow): LiveChange => ({
+  ticketNo: r.ticket_number,
+  requestComment: r.request_comment,
+  title: r.ticket_title ?? '',
+  status: r.status,
+  confidence: r.confidence,
+  kind: r.kind ?? '',
+  requestedBy: r.requested_by ?? '',
+  requestedAt: r.requested_at ?? '',
+  deployer: r.deployer ?? '',
+  liveAt: r.live_at ?? '',
+  confirmComment: r.confirm_comment,
+  leadMinutes: r.lead_minutes,
+  revisions: r.revisions ?? '',
+  files: r.files ?? '',
+  reason: r.reason ?? '',
+  confirmText: r.confirm_text ?? '',
+  flags: r.flags ?? '',
+  problemNote: r.problem_note ?? '',
+  firstSeen: r.first_seen ?? '',
+  review: r.review ? { decision: r.review.decision, note: r.review.note ?? '', by: r.review.reviewed_by, at: r.review.reviewed_at } : null,
+});
+
+export const reviewLive = (
+  name: string,
+  password: string,
+  ticketNo: number,
+  requestComment: number,
+  decision: LiveDecision | 'clear',
+  note: string,
+) =>
+  post<{ ok: boolean }>('/api/live-review', {
+    name,
+    password,
+    ticket_number: ticketNo,
+    request_comment: requestComment,
+    decision,
+    note,
+  });

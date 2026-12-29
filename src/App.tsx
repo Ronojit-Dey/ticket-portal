@@ -6,6 +6,7 @@ import Tickets from './pages/Tickets';
 import PageHeader from './components/PageHeader';
 import { ReportProvider } from './state/ReportContext';
 import { TicketDialogProvider } from './state/TicketDialogContext';
+import Live from './pages/Live';
 
 function NotFound() {
   return <PageHeader title="Page not found" subtitle="Use the navigation to get back." />;
@@ -20,6 +21,7 @@ export default function App() {
           <Route element={<AppShell />}>
             <Route index element={<Overview />} />
             <Route path="activity" element={<Activity />} />
+            <Route path="live" element={<Live />} />
             <Route path="tickets" element={<Tickets />} />
             <Route path="*" element={<NotFound />} />
           </Route>

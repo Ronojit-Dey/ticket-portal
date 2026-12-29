@@ -1,4 +1,4 @@
-import type { ActivityEvent, RangeKey, Ticket } from './types';
+import type { ActivityEvent, LiveChange, LiveStatus, RangeKey, Ticket } from './types';
 
 export const DAY = 864e5;
 export const RANGE_DAYS: Record<RangeKey, number> = { TODAY: 1, '3D': 3, '7D': 7, ALL: Infinity };
@@ -73,19 +73,64 @@ export function toEvent(raw: Record<string, unknown>): ActivityEvent | null {
   };
 }
 
-export async function parseWorkbook(file: File): Promise<{ tickets: Ticket[]; events: ActivityEvent[] }> {
+const LIVE_STATUSES: LiveStatus[] = ['requested', 'live', 'unclear', 'not_live', 'passed_on'];
+const isoOrEmpty = (v: unknown) => {
+  const d = new Date(String(v ?? ''));
+  return String(v ?? '').trim() && !isNaN(d.getTime()) ? d.toISOString() : '';
+};
+const intOrNull = (v: unknown) => (String(v ?? '').trim() !== '' && Number.isInteger(Number(v)) ? Number(v) : null);
+
+/** Reads one row of the optional "Live changes" sheet; returns null when the row is unusable. */
+export function toLive(raw: Record<string, unknown>): LiveChange | null {
+  const k: Record<string, unknown> = {};
+  for (const h of Object.keys(raw)) k[h.trim().toLowerCase()] = raw[h];
+  const s = (key: string) => String(k[key] ?? '').trim();
+  const ticketNo = Number(k['ticket number']);
+  const requestComment = Number(k['request comment']);
+  const status = s('status') as LiveStatus;
+  const confidence = s('confidence');
+  if (!Number.isInteger(ticketNo) || !Number.isInteger(requestComment) || !LIVE_STATUSES.includes(status)) return null;
+  if (!['high', 'medium', 'low'].includes(confidence)) return null;
+  return {
+    ticketNo,
+    requestComment,
+    title: s('ticket title'),
+    status,
+    confidence: confidence as LiveChange['confidence'],
+    kind: s('kind'),
+    requestedBy: s('requested by'),
+    requestedAt: isoOrEmpty(k['requested (utc)']),
+    deployer: s('deployer'),
+    liveAt: isoOrEmpty(k['reported live (utc)']),
+    confirmComment: intOrNull(k['confirm comment']),
+    leadMinutes: intOrNull(k['lead time (min)']),
+    revisions: s('revisions'),
+    files: s('files'),
+    reason: s('reason'),
+    confirmText: s('confirm text'),
+    flags: s('flags'),
+    problemNote: s('problem note'),
+    firstSeen: isoOrEmpty(k['first seen (utc)']),
+    review: null,
+  };
+}
+
+export async function parseWorkbook(
+  file: File,
+): Promise<{ tickets: Ticket[]; events: ActivityEvent[]; live: LiveChange[] }> {
   const XLSX = await import('xlsx'); // loaded only when a file is chosen
   const wb = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
   const raw = XLSX.utils.sheet_to_json<Record<string, unknown>>(wb.Sheets[wb.SheetNames[0]], { defval: '' });
   const tickets = raw.map(toTicket).filter((t) => Number.isFinite(t.ticketNo) && t.ticketNo > 0);
-  const sheet = wb.Sheets['Activity'];
-  const events = sheet
-    ? XLSX.utils
-        .sheet_to_json<Record<string, unknown>>(sheet, { defval: '' })
-        .map(toEvent)
-        .filter((e): e is ActivityEvent => e !== null)
-    : [];
-  return { tickets, events };
+  const rows = (name: string) =>
+    wb.Sheets[name] ? XLSX.utils.sheet_to_json<Record<string, unknown>>(wb.Sheets[name], { defval: '' }) : [];
+  const events = rows('Activity')
+    .map(toEvent)
+    .filter((e): e is ActivityEvent => e !== null);
+  const live = rows('Live changes')
+    .map(toLive)
+    .filter((l): l is LiveChange => l !== null);
+  return { tickets, events, live };
 }
 
 /* ---------- selectors ---------- */

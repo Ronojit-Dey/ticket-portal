@@ -68,6 +68,9 @@ function SendForm({ onClose }: { onClose: () => void }) {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   if (!source) return null;
 
+  const extras = (ev: number, lv: number) =>
+    [ev ? `${ev} activity events` : '', lv ? `${lv} live changes` : ''].filter(Boolean).join(' and ');
+
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (msg?.ok) return onClose();
@@ -75,7 +78,7 @@ function SendForm({ onClose }: { onClose: () => void }) {
     if (name.trim().length < 2 || !pw) return setMsg({ ok: false, text: 'Enter your name and the upload password.' });
     setBusy(true);
     setMsg(null);
-    const res = await sendSnapshot(name.trim(), pw, source.day, source.rows, source.events, source.name);
+    const res = await sendSnapshot(name.trim(), pw, source.day, source.rows, source.events, source.live, source.name);
     setBusy(false);
     setPw('');
     if (!res.ok) return setMsg({ ok: false, text: res.status === 401 ? 'Wrong password.' : res.error });
@@ -84,17 +87,16 @@ function SendForm({ onClose }: { onClose: () => void }) {
     } catch {
       /* ignore */
     }
-    setMsg({
-      ok: true,
-      text: `Saved ${res.data.saved} tickets${res.data.events ? ` and ${res.data.events} activity events` : ''} for ${source.day}.`,
-    });
+    const more = extras(res.data.events, res.data.live);
+    setMsg({ ok: true, text: `Saved ${res.data.saved} tickets${more ? ` and ${more}` : ''} for ${source.day}.` });
   };
 
+  const more = extras(source.events.length, source.live.length);
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">
       <p className="text-sm text-muted">
-        Send {source.rows.length} tickets{source.events.length ? ` and ${source.events.length} activity events` : ''} dated{' '}
-        {source.day || '(no date)'}? Sending the same date again replaces that day.
+        Send {source.rows.length} tickets{more ? ` and ${more}` : ''} dated {source.day || '(no date)'}? Sending the same
+        date again replaces that day.
       </p>
       {!msg?.ok && (
         <>
